@@ -78,8 +78,9 @@ def main() -> None:
             if not s["sam_cached"]:
                 missing.append(name)
 
-    from zerolabel import benchmark
+    from zerolabel import analysis, benchmark
     benchmark.main_rows(a.levels)
+    analysis.run_all()
     if missing:
         print(f"\nNo cached SAM response for {len(missing)} video(s): {', '.join(missing)}.")
         print("They are scored with OpenCV only. SAM calls are paid and are never made by this script.")
