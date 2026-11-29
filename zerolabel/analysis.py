@@ -185,6 +185,51 @@ def plot_coverage(res: dict, path: Path) -> None:
     plt.close(fig)
 
 
+# ---------------------------------------------------------------- SAM variability
+def run_agreement(a: list[list[dict]], b: list[list[dict]], max_dist: float = 8.0) -> dict:
+    """Detection-level agreement between two SAM runs on the same video (no ground truth)."""
+    matched = only_a = only_b = 0
+    dists = []
+    for fa, fb in zip(a, b):
+        m = match(fa, fb, max_dist)
+        matched += len(m)
+        only_a += len(fa) - len(m)
+        only_b += len(fb) - len(m)
+        dists += [d for _, _, d in m]
+    total = matched + only_a + only_b
+    return {"matched": matched, "only_first": only_a, "only_second": only_b,
+            "agreement": round(matched / total, 4) if total else None,
+            "center_diff_mean": round(float(np.mean(dists)), 4) if dists else None,
+            "identical_output": a == b}
+
+
+def sam_variability() -> list[dict]:
+    """For every video with repeated identical SAM calls (outputs/sam_raw/<name>/repeat<i>/)."""
+    from zerolabel.sam_parse import parse_file
+    res = []
+    for d in sorted((OUT / "sam_raw").iterdir()):
+        reps = sorted(d.glob("repeat*/circle.jsonl"))
+        if not d.is_dir() or not reps or not (d / "circle.jsonl").exists():
+            continue
+        truth = load(DATA / d.name / "truth.json")
+        n = len(truth["frames"])
+        runs = [("original", parse_file(d / "circle.jsonl", n)[0])]
+        runs += [(p.parent.name, parse_file(p, n)[0]) for p in reps]
+        per_run = []
+        for label, fr in runs:
+            s = score(truth, fr)
+            per_run.append({"run": label, "recall": round(s["recall"], 4),
+                            "precision": round(s["precision"], 4),
+                            "detections": sum(len(f) for f in fr), "pred_ids": s["pred_ids"]})
+        pairs = [{"first": runs[i][0], "second": runs[j][0], **run_agreement(runs[i][1], runs[j][1])}
+                 for i in range(len(runs)) for j in range(i + 1, len(runs))]
+        rec = [r["recall"] for r in per_run]
+        res.append({"video": d.name, "n_runs": len(runs), "runs": per_run, "pairs": pairs,
+                    "recall_min": min(rec), "recall_max": max(rec),
+                    "recall_std": round(float(np.std(rec, ddof=1)), 4)})
+    return res
+
+
 # ---------------------------------------------------------------- failure gallery
 def read_frame(video: Path, idx: int):
     cap = cv2.VideoCapture(str(video))
@@ -260,6 +305,9 @@ def run_all() -> dict:
             gal.append(failure_gallery(name, f, FIGS / f"gallery_{name}_f{f}.png"))
     result["gallery"] = gal
 
+    var = sam_variability()
+    result["sam_variability"] = var
+
     (ANALYSIS / "analysis.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
 
     cols_rb = ["r_min", "r_max", "n", "recall"]
@@ -279,6 +327,15 @@ def run_all() -> dict:
     for g in gal:
         md.append(f"- {g['video']} frame {g['frame']}: {g['found']}/{g['total']} found; "
                   f"missed radii {g['missed_radii']}; found radii {g['found_radii']}")
+    md += ["", "## SAM variability (identical repeated calls)", ""]
+    if not var:
+        md.append("No repeated call cached.")
+    for v in var:
+        md += [f"### {v['video']} ({v['n_runs']} runs)", "",
+               md_table(v["runs"], ["run", "recall", "precision", "detections", "pred_ids"]), "",
+               md_table(v["pairs"], ["first", "second", "matched", "only_first", "only_second",
+                                     "agreement", "center_diff_mean", "identical_output"]), "",
+               f"- recall range {v['recall_min']}–{v['recall_max']}, std {v['recall_std']}", ""]
     (ANALYSIS / "analysis.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print(f"analyses -> {ANALYSIS / 'analysis.md'} and {FIGS}/")
     return result
