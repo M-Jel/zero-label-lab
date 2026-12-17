@@ -1,5 +1,6 @@
 import pytest
 
+from zerolabel import analysis
 from zerolabel.analysis import run_agreement
 
 
@@ -26,3 +27,25 @@ def test_partial_agreement_counts_both_sides():
 
 def test_empty_runs():
     assert run_agreement([[]], [[]])["agreement"] is None
+
+
+def test_variability_without_any_sam_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(analysis, "OUT", tmp_path)      # like a fresh clone
+    assert analysis.sam_variability() == []
+
+
+def test_summary_by_level_pools_seeds(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(analysis, "OUT", tmp_path / "out")
+    monkeypatch.setattr(analysis, "DATA", tmp_path / "data")
+    (tmp_path / "out" / "cv_tracks").mkdir(parents=True)
+    vids = []
+    for seed, pred in enumerate([[d(0, 10, 10)], [d(0, 300, 300)]]):
+        name = f"v{seed}"
+        (tmp_path / "data" / name).mkdir(parents=True)
+        (tmp_path / "data" / name / "truth.json").write_text(json.dumps({"frames": [[d(0, 10, 10)]]}))
+        (tmp_path / "out" / "cv_tracks" / f"{name}.json").write_text(json.dumps({"frames": [pred]}))
+        vids.append({"name": name, "level": 1, "seed": seed})
+    rows = analysis.summary_by_level(vids)
+    assert len(rows) == 1                               # no SAM tracks: no SAM row
+    assert (rows[0]["recall_mean"], rows[0]["precision_pooled"]) == (0.5, 0.5)

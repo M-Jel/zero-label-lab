@@ -99,12 +99,35 @@ def plot_recall_by_radius(res: dict, title: str, path: Path) -> None:
     ax.set_ylabel("recall")
     ax.set_ylim(0, 1.12)
     ax.set_title(title, fontsize=10)
-    ax.legend(frameon=False, fontsize=8, loc="center right")
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(0, 0.92))
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
     plt.close(fig)
+
+
+# ---------------------------------------------------------------- summary per level
+def summary_by_level(vids: list[dict]) -> list[dict]:
+    """Scores over all the seeds of a level. Precision is pooled over the detections."""
+    rows = []
+    for level in sorted({v["level"] for v in vids}):
+        for method in ("sam", "cv"):
+            sc = [score(load(DATA / v["name"] / "truth.json"), tracks(method, v["name"]))
+                  for v in vids if v["level"] == level and tracks(method, v["name"]) is not None]
+            if not sc:
+                continue
+            rec = [s["recall"] for s in sc]
+            tp, fp = sum(s["tp"] for s in sc), sum(s["fp"] for s in sc)
+            rows.append({"level": level, "method": method, "videos": len(sc),
+                         "recall_mean": round(float(np.mean(rec)), 3),
+                         "recall_min": round(min(rec), 3), "recall_max": round(max(rec), 3),
+                         "precision_pooled": round(tp / (tp + fp), 3) if tp + fp else None,
+                         "detections": tp + fp, "id_switches": sum(s["id_switches"] for s in sc),
+                         "merges_ok": sum(s["merges_ok"] for s in sc),
+                         "merges_checked": sum(s["merges_checked"] for s in sc),
+                         "merges_total": sum(s["merges_total"] for s in sc)})
+    return rows
 
 
 # ---------------------------------------------------------------- matching threshold
@@ -207,7 +230,10 @@ def sam_variability() -> list[dict]:
     """For every video with repeated identical SAM calls (outputs/sam_raw/<name>/repeat<i>/)."""
     from zerolabel.sam_parse import parse_file
     res = []
-    for d in sorted((OUT / "sam_raw").iterdir()):
+    raw = OUT / "sam_raw"
+    if not raw.is_dir():          # fresh clone: no cached SAM response
+        return res
+    for d in sorted(raw.iterdir()):
         reps = sorted(d.glob("repeat*/circle.jsonl"))
         if not d.is_dir() or not reps or not (d / "circle.jsonl").exists():
             continue
@@ -291,6 +317,9 @@ def run_all() -> dict:
                           f"Recall by true radius ({len(vids)} synthetic videos, 8 px matching)",
                           FIGS / "recall_by_radius.png")
 
+    by_level = summary_by_level(vids)
+    result["summary_by_level"] = by_level
+
     th = threshold_sensitivity(seed0)
     result["threshold_sensitivity"] = th
 
@@ -301,7 +330,8 @@ def run_all() -> dict:
 
     gal = []
     for name, f in [("level2", 75), ("level3", 75), ("level4", 75)]:
-        if (DATA / name / "video.mp4").exists():
+        # without SAM tracks every drop would wrongly be shown as missed
+        if (DATA / name / "video.mp4").exists() and tracks("sam", name) is not None:
             gal.append(failure_gallery(name, f, FIGS / f"gallery_{name}_f{f}.png"))
     result["gallery"] = gal
 
@@ -312,6 +342,10 @@ def run_all() -> dict:
 
     cols_rb = ["r_min", "r_max", "n", "recall"]
     md = ["# Analyses (ground truth used)", "",
+          "## Summary per level, all seeds", "",
+          md_table(by_level, ["level", "method", "videos", "recall_mean", "recall_min", "recall_max",
+                              "precision_pooled", "detections", "id_switches", "merges_ok",
+                              "merges_checked", "merges_total"]), "",
           f"## Recall per true radius bin, all {len(vids)} videos", "",
           "SAM 3.1:", "", md_table(rb["all_videos"]["sam"], cols_rb), "",
           "OpenCV baseline:", "", md_table(rb["all_videos"]["cv"], cols_rb), "",
