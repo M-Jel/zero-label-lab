@@ -1,10 +1,10 @@
 # zero-label-lab
 
-Measure drops in lab videos **without labelling a single frame**, and know when the measurement should not be trusted.
+Measure drops in lab videos without labelling any frame, and get a warning when the measurement should not be trusted.
 
 A general-purpose segmentation model (Meta SAM 3.1) finds and follows the drops from one word, `circle`. A classical OpenCV detector runs next to it as a cross-check. A language model (Meta Muse Spark) then writes a short report, and a rule-based verifier checks every number in it.
 
-**Status:** evaluated on synthetic videos only. Real droplet videos are the next step (see [PLAN.md](PLAN.md)).
+So far it has only been tested on synthetic videos. Real droplet videos are the next step.
 
 ![Level 2, frame 75: drops found by SAM in green, missed drops in red](assets/gallery_level2_f75.png)
 
@@ -12,9 +12,9 @@ A general-purpose segmentation model (Meta SAM 3.1) finds and follows the drops 
 
 Measured on 20 synthetic videos (5 difficulty levels × 4 random seeds, 150 frames each) where the exact position and size of every drop is known.
 
-- **SAM is precise but blind to small drops.** At least 98% of its detections are real drops at every level. But it finds 0% of the drops with a radius under 4 px, 42% between 6 and 8 px, and 98% or more from 12 px.
-- **The cross-check detects this without ground truth.** The estimated coverage follows the true recall (Pearson r = 0.94, 95% CI 0.86 to 1.00). All 16 videos where SAM missed more than 20% of the drops got a warning.
-- **The cross-check can also raise false alarms.** Two of the four easiest videos got a warning although SAM was perfect, because OpenCV saw drops that do not exist.
+- SAM is precise but misses the small drops. At least 98% of its detections are real drops at every level. But it finds 0% of the drops with a radius under 4 px, 42% between 6 and 8 px, and 98% or more from 12 px.
+- The cross-check detects this without ground truth. The estimated coverage follows the true recall (Pearson r = 0.94, 95% CI 0.86 to 1.00). All 16 videos where SAM missed more than 20% of the drops got a warning.
+- The cross-check also raises false alarms. Two of the four easiest videos got a warning although SAM was perfect, because OpenCV saw drops that do not exist.
 
 | Level | SAM recall | SAM precision | OpenCV recall | OpenCV precision |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ python -m pytest -q              # unit tests
 python -m zerolabel.reproduce    # generate the videos, run OpenCV, score it
 ```
 
-The SAM responses are not in the repository, so a fresh clone rebuilds the OpenCV results only. To get the SAM results you need a Meta Model API key, and **those calls are billed**. See [docs/USAGE.md](docs/USAGE.md).
+The SAM responses are not in the repository, so a fresh clone rebuilds the OpenCV results only. To get the SAM results you need a Meta Model API key, and those calls are billed. See [docs/USAGE.md](docs/USAGE.md).
 
 ## Limits
 
@@ -74,6 +74,12 @@ The SAM responses are not in the repository, so a fresh clone rebuilds the OpenC
 - Size and contrast change together across the levels, so the difficulty levels do not isolate one cause.
 - Only one prompt (`circle`) was used.
 - The verifier checks numbers, not meaning: a correct number attached to the wrong quantity can pass.
+
+## Next steps
+
+- Test on real droplet videos, starting with public datasets whose licence allows it.
+- Reduce the false alarms of the cross-check, using videos that are not in this benchmark.
+- Train a small open model to write the reports, with the verifier as the reward.
 
 ## Repository
 
@@ -83,7 +89,6 @@ The SAM responses are not in the repository, so a fresh clone rebuilds the OpenC
 | `tests/` | Offline unit tests |
 | `docs/` | [Method](docs/METHOD.md), [results](docs/RESULTS.md), [usage](docs/USAGE.md) |
 | `assets/` | Figures used in the documentation |
-| `PLAN.md` | What is done and what is left |
 
 `data/` and `outputs/` are created locally and are not versioned.
 

@@ -56,9 +56,9 @@ The coverage is computed without ground truth. Compared with the true recall of 
 - Spearman ρ = 0.926 (0.720 to 0.998)
 - average gap 0.078
 
-**No missed failure.** The 16 videos with a recall under 0.8 all got a warning. The coverage never exceeds the true recall by more than 0.043.
+The 16 videos with a recall under 0.8 all got a warning. The coverage never exceeds the true recall by more than 0.043.
 
-**Two false alarms.** On level 1, SAM found every drop, but two of the four videos got a warning:
+There were also two false alarms. On level 1, SAM found every drop, but two of the four videos got a warning:
 
 | Video | Estimated coverage | True SAM recall | OpenCV precision |
 |---|---|---|---|
@@ -67,9 +67,9 @@ The coverage is computed without ground truth. Compared with the true recall of 
 | `level1_s2` | 0.876 | 1.000 | 0.871 |
 | `level1_s3` | 0.423 | 1.000 | 0.402 |
 
-The cause is the false detections of OpenCV. The threshold was not changed after seeing this: tuning it on the test videos would make the result look better than it is.
+The cause is the false detections of OpenCV. I did not change the threshold after seeing this, because tuning it on the test videos would make the result look better than it is.
 
-**Read the correlation with care.** The videos cover a very wide range of difficulty, and 8 of the 20 are close to zero on both axes, which helps the correlation. On levels 1 to 3 only (12 videos), Pearson r falls to 0.82 and Spearman ρ to 0.66, because of the two false alarms.
+The correlation should be read with care. The videos cover a very wide range of difficulty, and 8 of the 20 are close to zero on both axes, which helps the correlation. On levels 1 to 3 only (12 videos), Pearson r falls to 0.82 and Spearman ρ to 0.66, because of the two false alarms.
 
 ## Is SAM repeatable?
 
@@ -85,8 +85,8 @@ The outputs are not identical, but they are close: 95 to 98% of the detections a
 
 ## Matching distance
 
-Changing the matching distance from 8 px to 4 or 12 px (seed 0) moves SAM recall by 0.002 at most. OpenCV is more sensitive on faint drops: on `level4` its recall goes from 0.558 at 4 px to 0.679 at 12 px.
+Changing the matching distance from 8 px to 4 or 12 px (seed 0) moves SAM recall by 0.002 at most. OpenCV is more sensitive on faint drops. On `level4` its recall goes from 0.558 at 4 px to 0.679 at 12 px.
 
 ## Reports
 
-Muse Spark wrote one report for each of the 5 videos of seed 0. All 5 ended `VERIFIED`: 4 at the first attempt, and `level4` after one correction. That correction came from a verifier rule that was too strict about "10% of drops", since fixed. The estimated cost is 0.065 $ for the 5 reports.
+Muse Spark wrote one report for each of the 5 videos of seed 0. All 5 ended `VERIFIED`. Four passed at the first attempt and `level4` needed one correction. That correction came from a verifier rule that was too strict about "10% of drops", since fixed. The estimated cost is 0.065 $ for the 5 reports.

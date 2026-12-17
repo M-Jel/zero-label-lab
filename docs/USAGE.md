@@ -32,7 +32,7 @@ python -m zerolabel.reproduce
 
 The videos must exist first, so run `reproduce` once before. A video that already has a complete response is skipped. If the connection drops, the script tries again, up to 3 times (`--retries`), and each attempt is a new call.
 
-SAM usage is reported in frames (150 per video here). The price per frame is not recorded in this repository: check it with Meta before a large run.
+SAM usage is reported in frames (150 per video here). I don't know the price per frame, so check it with Meta before a large run.
 
 **Repeat identical calls** to study the variability:
 
@@ -74,4 +74,4 @@ The OpenCV step expects a fixed camera, because it subtracts the median image of
 
 ## Training environment
 
-`requirements-train.txt` prepares the next phase, a small report-writing model. It needs Python 3.11 or 3.12. No training code is in the repository yet.
+`requirements-train.txt` is for a later step, training a small model that writes the reports. It needs Python 3.11 or 3.12. No training code is in the repository yet.
